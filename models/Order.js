@@ -20,7 +20,8 @@ const OrderSchema = new mongoose.Schema(
         title: String,
         price: Number,
         quantity: Number,
-        size: String, // 👈 এখানে সাইজ ফিল্ড যুক্ত করে দেওয়া হয়েছে
+        size: String, // 👈 এখানে সাইজ ফিল্ড যুক্ত করে দেওয়া হয়েছে
+        color: { type: String, default: "" }, // 🎨 নতুন যুক্ত হলো: নির্বাচিত কালার / ডিজাইন ভ্যারিয়েন্ট
         image: String,
       },
     ],

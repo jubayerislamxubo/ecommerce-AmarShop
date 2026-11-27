@@ -26,9 +26,8 @@ const ADMIN_EMAILS = [
   "mdjubayerislamjubo60@gmail.com",
 ];
 
-// মেইন ক্যাটাগরি লিস্ট
-const MAIN_CATEGORIES = [
-  "All",
+// ডিফল্ট মেইন ক্যাটাগরি লিস্ট (অ্যাডমিন থেকে এডিট/অ্যাড/ডিলিট করা যাবে)
+const DEFAULT_MAIN_CATEGORIES = [
   "Fashion",
   "Electronics",
   "Sports",
@@ -37,22 +36,21 @@ const MAIN_CATEGORIES = [
   "Watches",
   "Shoes",
   "Cosmetics",
-  
 ];
 
-// Male সাব-আইটেমসমূহ
-const MALE_ITEMS = [
-  "All Male", "Shirt", "Pant", "T-Shirt", "Panjabi", "Cap", "Polo Shirt", "Formal Suit", 
-  "Blazer", "Hoodies", "Jacket", "Sweatshirt", "Denim Jeans", "Cargo Pant", 
-  "Chinos", "Pajama", "Lungi", "Waistcoat", "Tracksuit", "Joggers", 
+// ডিফল্ট Male সাব-আইটেমসমূহ
+const DEFAULT_MALE_ITEMS = [
+  "Shirt", "Pant", "T-Shirt", "Panjabi", "Cap", "Polo Shirt", "Formal Suit",
+  "Blazer", "Hoodies", "Jacket", "Sweatshirt", "Denim Jeans", "Cargo Pant",
+  "Chinos", "Pajama", "Lungi", "Waistcoat", "Tracksuit", "Joggers",
   "Boxer / Innerwear", "Winter Coat", "Overcoat", "Windbreaker", "Cardigan", "Kurta for Men"
 ];
 
-// Female সাব-আইটেমসমূহ
-const FEMALE_ITEMS = [
-  "All Female", "Saree", "Kurti", "Three-Piece", "Hijab", "Abaya", "Maxi Dress", "Lehenga", 
-  "Gown", "Salwar Kameez", "Skirt", "Tops", "Tunics", "Kaftan", "Palazzo", 
-  "Leggings", "Jeggings", "Crop Top", "Blouse", "Petticoat", "Oversized T-Shirt for Women", 
+// ডিফল্ট Female সাব-আইটেমসমূহ
+const DEFAULT_FEMALE_ITEMS = [
+  "Saree", "Kurti", "Three-Piece", "Hijab", "Abaya", "Maxi Dress", "Lehenga",
+  "Gown", "Salwar Kameez", "Skirt", "Tops", "Tunics", "Kaftan", "Palazzo",
+  "Leggings", "Jeggings", "Crop Top", "Blouse", "Petticoat", "Oversized T-Shirt for Women",
   "Cardigan for Women", "Shrug", "Poncho", "Nightwear / Nighty", "Burqa"
 ];
 
@@ -61,13 +59,14 @@ export default function Home() {
 
   const [products, setProducts] = useState([]);
   const [filteredProducts, setFilteredProducts] = useState([]);
-  
+
   // ফিল্টারিং, সর্টিং ও পেজিনেশন স্টেট
   const [selectedMainCategory, setSelectedMainCategory] = useState("All");
-  const [selectedGender, setSelectedGender] = useState(""); 
-  const [selectedSubCategory, setSelectedSubCategory] = useState(""); 
+  const [selectedGender, setSelectedGender] = useState("");
+  const [selectedSubCategory, setSelectedSubCategory] = useState("");
   const [sortOrder, setSortOrder] = useState("default");
-  
+  const [showAllCategoriesModal, setShowAllCategoriesModal] = useState(false);
+
   // লোড মোর স্টেট (প্রথমে ১২টি দেখাবে)
   const [visibleCount, setVisibleCount] = useState(12);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -80,6 +79,10 @@ export default function Home() {
     primaryColor: "#0F172A",
     actionColor: "#F97316",
     bgColor: "#F8FAFC",
+    categories: DEFAULT_MAIN_CATEGORIES,
+    maleSubCategories: DEFAULT_MALE_ITEMS,
+    femaleSubCategories: DEFAULT_FEMALE_ITEMS,
+    categorySubCategories: {},
     whatsappNumber: "8801321901053",
     messengerUsername: "md.jubayer.islam.xubo",
     sliders: [
@@ -92,6 +95,44 @@ export default function Home() {
   });
 
   const [currentSlide, setCurrentSlide] = useState(0);
+
+  const configuredCategories =
+    Array.isArray(settings.categories) && settings.categories.length > 0
+      ? settings.categories
+      : DEFAULT_MAIN_CATEGORIES;
+
+  const mainCategories = ["All", ...configuredCategories];
+
+  const maleItems = [
+    "All Male",
+    ...(Array.isArray(settings.maleSubCategories) && settings.maleSubCategories.length > 0
+      ? settings.maleSubCategories
+      : DEFAULT_MALE_ITEMS),
+  ];
+
+  const femaleItems = [
+    "All Female",
+    ...(Array.isArray(settings.femaleSubCategories) && settings.femaleSubCategories.length > 0
+      ? settings.femaleSubCategories
+      : DEFAULT_FEMALE_ITEMS),
+  ];
+
+  const categorySubMap =
+    settings.categorySubCategories && typeof settings.categorySubCategories === "object"
+      ? settings.categorySubCategories
+      : {};
+
+  const getSubsForCategory = (catName) => {
+    if (!catName || catName === "All") return [];
+    if (Array.isArray(categorySubMap[catName])) return categorySubMap[catName];
+    const matchedKey = Object.keys(categorySubMap).find(
+      (k) => k.trim().toLowerCase() === catName.trim().toLowerCase()
+    );
+    return matchedKey && Array.isArray(categorySubMap[matchedKey]) ? categorySubMap[matchedKey] : [];
+  };
+
+  const fashionCategoryName =
+    configuredCategories.find((c) => c.trim().toLowerCase() === "fashion") || "Fashion";
 
   useEffect(() => {
     fetchData();
@@ -116,6 +157,22 @@ export default function Home() {
         setSettings((prev) => ({
           ...prev,
           ...parsed,
+          categories:
+            Array.isArray(parsed.categories) && parsed.categories.length > 0
+              ? parsed.categories
+              : DEFAULT_MAIN_CATEGORIES,
+          maleSubCategories:
+            Array.isArray(parsed.maleSubCategories) && parsed.maleSubCategories.length > 0
+              ? parsed.maleSubCategories
+              : DEFAULT_MALE_ITEMS,
+          femaleSubCategories:
+            Array.isArray(parsed.femaleSubCategories) && parsed.femaleSubCategories.length > 0
+              ? parsed.femaleSubCategories
+              : DEFAULT_FEMALE_ITEMS,
+          categorySubCategories:
+            parsed.categorySubCategories && typeof parsed.categorySubCategories === "object"
+              ? parsed.categorySubCategories
+              : {},
           whatsappNumber: parsed.whatsappNumber || "8801321901053",
           messengerUsername: parsed.messengerUsername || "md.jubayer.islam.xubo",
         }));
@@ -137,6 +194,22 @@ export default function Home() {
       if (setData && !setData.error) {
         const updatedSettings = {
           ...setData,
+          categories:
+            Array.isArray(setData.categories) && setData.categories.length > 0
+              ? setData.categories
+              : DEFAULT_MAIN_CATEGORIES,
+          maleSubCategories:
+            Array.isArray(setData.maleSubCategories) && setData.maleSubCategories.length > 0
+              ? setData.maleSubCategories
+              : DEFAULT_MALE_ITEMS,
+          femaleSubCategories:
+            Array.isArray(setData.femaleSubCategories) && setData.femaleSubCategories.length > 0
+              ? setData.femaleSubCategories
+              : DEFAULT_FEMALE_ITEMS,
+          categorySubCategories:
+            setData.categorySubCategories && typeof setData.categorySubCategories === "object"
+              ? setData.categorySubCategories
+              : {},
           whatsappNumber: setData.whatsappNumber || "8801321901053",
           messengerUsername: setData.messengerUsername || "md.jubayer.islam.xubo",
         };
@@ -158,19 +231,28 @@ export default function Home() {
   // ১০০% নিখুঁত ও স্মার্ট ফিল্টারিং + সর্টিং লজিক
   const applyFilters = (mainCat, gender, subCat, searchTxt = searchQuery, currentSort = sortOrder) => {
     let result = [...products];
+    const isFashionTab = mainCat?.trim().toLowerCase() === fashionCategoryName.trim().toLowerCase();
 
     // ১. মেইন ক্যাটাগরি ফিল্টার
     if (mainCat !== "All") {
-      result = result.filter((p) => p.category?.trim().toLowerCase() === mainCat.trim().toLowerCase());
-      
+      result = result.filter((p) => {
+        const prodCat = p.category?.trim().toLowerCase();
+        const targetCat = mainCat?.trim().toLowerCase();
+        if (prodCat === targetCat) return true;
+        if (isFashionTab && prodCat === "fashion") return true;
+        return false;
+      });
+
       // ২. ফ্যাশন ক্যাটাগরি হলে জেন্ডার ও সাব-ক্যাটাগরি ফিল্টার
-      if (mainCat === "Fashion") {
+      if (isFashionTab) {
         if (gender) {
           result = result.filter((p) => p.gender?.trim().toLowerCase() === gender.trim().toLowerCase());
         }
         if (subCat && subCat !== "All Male" && subCat !== "All Female") {
           result = result.filter((p) => p.subCategory?.trim().toLowerCase() === subCat.trim().toLowerCase());
         }
+      } else if (subCat && subCat !== "All") {
+        result = result.filter((p) => p.subCategory?.trim().toLowerCase() === subCat.trim().toLowerCase());
       }
     }
 
@@ -198,14 +280,17 @@ export default function Home() {
 
   const handleMainCategoryClick = (cat) => {
     setSelectedMainCategory(cat);
-    if (cat === "Fashion") {
+    const isFashionTab = cat?.trim().toLowerCase() === fashionCategoryName.trim().toLowerCase();
+    if (isFashionTab) {
       setSelectedGender("Male");
       setSelectedSubCategory("All Male");
-      applyFilters("Fashion", "Male", "All Male", searchQuery, sortOrder);
+      applyFilters(cat, "Male", "All Male", searchQuery, sortOrder);
     } else {
+      const catSubs = getSubsForCategory(cat);
+      const defaultSub = catSubs.length > 0 ? "All" : "";
       setSelectedGender("");
-      setSelectedSubCategory("");
-      applyFilters(cat, "", "", searchQuery, sortOrder);
+      setSelectedSubCategory(defaultSub);
+      applyFilters(cat, "", defaultSub, searchQuery, sortOrder);
     }
   };
 
@@ -218,12 +303,12 @@ export default function Home() {
     setSelectedGender(gender);
     const defaultSub = gender === "Male" ? "All Male" : "All Female";
     setSelectedSubCategory(defaultSub);
-    applyFilters("Fashion", gender, defaultSub, searchQuery, sortOrder);
+    applyFilters(selectedMainCategory, gender, defaultSub, searchQuery, sortOrder);
   };
 
   const handleSubCategoryClick = (subCat) => {
     setSelectedSubCategory(subCat);
-    applyFilters("Fashion", selectedGender, subCat, searchQuery, sortOrder);
+    applyFilters(selectedMainCategory, selectedGender, subCat, searchQuery, sortOrder);
   };
 
   const handleSearch = (e) => {
@@ -244,7 +329,7 @@ export default function Home() {
     setTimeout(() => {
       setVisibleCount((prev) => prev + 12);
       setLoadingMore(false);
-    }, 500); // আধ সেকেন্ডের প্রিমিয়াম লোডিং ফিল
+    }, 500); // আধ সেকেন্ডের প্রিমিয়াম লোডিং ফিল
   };
 
   // ট্রেন্ডিং প্রোডাক্ট ফিল্টার
@@ -266,6 +351,14 @@ export default function Home() {
   const cleanMessengerId = settings.messengerUsername
     ? settings.messengerUsername.replace(/^https?:\/\/(www\.)?(facebook\.com|m\.me)\//, "").replace(/\/$/, "")
     : "";
+
+  const isFashionSelected =
+    selectedMainCategory?.trim().toLowerCase() === fashionCategoryName.trim().toLowerCase();
+
+  const currentGeneralSubs =
+    !isFashionSelected && selectedMainCategory !== "All"
+      ? getSubsForCategory(selectedMainCategory)
+      : [];
 
   // প্রোডাক্ট কার্ড রেন্ডারার
   const renderProductCard = (prod, isTrendingCard = false) => {
@@ -442,7 +535,7 @@ export default function Home() {
         </nav>
 
         <main className="max-w-7xl mx-auto px-4 sm:px-6 mt-6 space-y-8">
-      {/* ================= BANNER SLIDER ================= */}
+          {/* ================= BANNER SLIDER ================= */}
           <div className="space-y-3">
             {/* Top Professional Header Bar */}
             <div className="flex items-center justify-between px-1">
@@ -517,7 +610,7 @@ export default function Home() {
             </div>
           </div>
 
-         {/* ================= PREMIUM TRUST & FEATURE BAR ================= */}
+          {/* ================= PREMIUM TRUST & FEATURE BAR ================= */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
             <div className="relative h-full overflow-hidden bg-gradient-to-br from-white via-white to-orange-50/70 p-4 sm:p-6 rounded-2xl border border-orange-100/80 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group flex flex-col sm:flex-row items-center text-center sm:text-left gap-3 sm:gap-4">
               <div className="bg-gradient-to-br from-orange-500 to-amber-500 text-white p-3 sm:p-4 rounded-2xl shadow-md shadow-orange-500/20 group-hover:scale-110 transition-transform duration-300 shrink-0">
@@ -590,7 +683,7 @@ export default function Home() {
                   </span>
                   <div>
                     <h2 className="text-lg sm:text-xl font-black text-slate-900">ট্রেন্ডিং ও সেরা ডিল</h2>
-                    <p className="text-xs text-slate-500">ক্রেتهای সবচেয়ে পছন্দের কালেকশন</p>
+                    <p className="text-xs text-slate-500">ক্রেতাদের সবচেয়ে পছন্দের কালেকশন</p>
                   </div>
                 </div>
                 <span className="text-xs font-bold bg-orange-100 text-orange-700 px-3 py-1 rounded-full">
@@ -605,33 +698,83 @@ export default function Home() {
           )}
 
           {/* ================= MULTI-LEVEL CATEGORY NAVIGATION ================= */}
-          <div className="space-y-3 bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
-            <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-none items-center">
-              {MAIN_CATEGORIES.map((cat, idx) => {
-                const isSelected = selectedMainCategory === cat;
-                return (
-                  <button
-                    key={idx}
-                    onClick={() => handleMainCategoryClick(cat)}
-                    style={{
-                      backgroundColor: isSelected ? settings.actionColor : "#f1f5f9",
-                      color: isSelected ? "#ffffff" : "#334155",
-                    }}
-                    className={`px-5 py-2.5 rounded-xl text-xs font-extrabold shadow-sm whitespace-nowrap cursor-pointer transition-all duration-300 hover:scale-105 flex items-center gap-1.5 ${
-                      isSelected ? "shadow-md" : "hover:bg-slate-200"
-                    }`}
-                  >
-                    <span>{cat === "All" ? "🔥 সকল ক্যাটাগরি" : cat}</span>
-                  </button>
-                );
-              })}
+          <div className="space-y-3 bg-white p-3.5 sm:p-4 rounded-2xl shadow-sm border border-slate-100">
+            <div className="flex items-center justify-between gap-2">
+              <div className="relative flex-1 min-w-0 flex items-center">
+                <div
+                  id="main-cat-scroll"
+                  className="flex gap-2 overflow-x-auto py-1 pr-2 scrollbar-none items-center scroll-smooth w-full"
+                >
+                  {mainCategories.map((cat, idx) => {
+                    const isSelected = selectedMainCategory === cat;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => handleMainCategoryClick(cat)}
+                        style={{
+                          backgroundColor: isSelected ? settings.actionColor : "#f1f5f9",
+                          color: isSelected ? "#ffffff" : "#334155",
+                        }}
+                        className={`px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs font-extrabold shadow-sm whitespace-nowrap cursor-pointer transition-all duration-200 flex items-center gap-1.5 shrink-0 ${
+                          isSelected ? "shadow-md" : "hover:bg-slate-200"
+                        }`}
+                      >
+                        <span>{cat === "All" ? "🔥 সকল ক্যাটাগরি" : cat}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* সব ক্যাটাগরি গ্রিড মেনু বাটন */}
+             <button
+  type="button"
+  onClick={() => setShowAllCategoriesModal((prev) => !prev)}
+  className={`shrink-0 text-xs font-bold px-2 sm:px-4 py-2 sm:py-2.5 rounded-xl border transition-all duration-200 cursor-pointer flex items-center gap-2 shadow-sm ${
+    showAllCategoriesModal
+      ? "bg-orange-500 text-white border-orange-500 shadow-orange-500/20"
+      : "bg-slate-900 hover:bg-slate-800 text-white border-slate-900"
+  }`}
+>
+  <span className="text-[11px] leading-none">⊞</span>
+  <span>All ({mainCategories.length - 1})</span>
+  <span className="text-[10px] opacity-90">{showAllCategoriesModal ? "▲" : "▼"}</span>
+</button>
             </div>
 
-            {selectedMainCategory === "Fashion" && (
+            {/* সব ক্যাটাগরি একসাথে দেখার গ্রিড মেনু */}
+            {showAllCategoriesModal && (
+              <div className="pt-3 mt-1 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2">
+                {mainCategories.map((cat, idx) => {
+                  const isSelected = selectedMainCategory === cat;
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => {
+                        handleMainCategoryClick(cat);
+                        setShowAllCategoriesModal(false);
+                      }}
+                      style={{
+                        backgroundColor: isSelected ? settings.actionColor : "#f8fafc",
+                        color: isSelected ? "#ffffff" : "#1e293b",
+                      }}
+                      className="px-3 py-2 rounded-xl text-xs font-bold border border-slate-200/80 hover:border-orange-400 transition text-left truncate cursor-pointer"
+                    >
+                      {cat === "All" ? "🔥 সকল ক্যাটাগরি" : cat}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {isFashionSelected && (
               <div className="pt-2 border-t border-slate-100 space-y-3">
                 <div className="flex gap-2 items-center">
                   <span className="text-xs font-bold text-slate-500 mr-2">বিভাগ:</span>
                   <button
+                    type="button"
                     onClick={() => handleGenderClick("Male")}
                     className={`px-4 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
                       selectedGender === "Male" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
@@ -640,6 +783,7 @@ export default function Home() {
                     👨 Male (পুরুষ)
                   </button>
                   <button
+                    type="button"
                     onClick={() => handleGenderClick("Female")}
                     className={`px-4 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
                       selectedGender === "Female" ? "bg-pink-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
@@ -649,38 +793,131 @@ export default function Home() {
                   </button>
                 </div>
 
-                <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-none">
-                  {selectedGender === "Male" &&
-                    MALE_ITEMS.map((item, idx) => {
-                      const isSubSelected = selectedSubCategory === item;
-                      return (
-                        <button
-                          key={idx}
-                          onClick={() => handleSubCategoryClick(item)}
-                          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition ${
-                            isSubSelected ? "bg-orange-500 text-white shadow" : "bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100"
-                          }`}
-                        >
-                          {item}
-                        </button>
-                      );
-                    })}
+                {selectedGender === "Male" && (
+                  <div className="relative flex items-center">
+                    <div
+                      id="fashion-male-sub-scroll"
+                      className="flex gap-2 overflow-x-auto py-1 pr-10 scrollbar-none scroll-smooth w-full"
+                    >
+                      {maleItems.map((item, idx) => {
+                        const isSubSelected = selectedSubCategory === item;
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => handleSubCategoryClick(item)}
+                            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition shrink-0 ${
+                              isSubSelected
+                                ? "bg-orange-500 text-white shadow"
+                                : "bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100"
+                            }`}
+                          >
+                            {item}
+                          </button>
+                        );
+                      })}
+                    </div>
 
-                  {selectedGender === "Female" &&
-                    FEMALE_ITEMS.map((item, idx) => {
-                      const isSubSelected = selectedSubCategory === item;
-                      return (
-                        <button
-                          key={idx}
-                          onClick={() => handleSubCategoryClick(item)}
-                          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition ${
-                            isSubSelected ? "bg-pink-500 text-white shadow" : "bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100"
-                          }`}
-                        >
-                          {item}
-                        </button>
-                      );
-                    })}
+                    <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-10 bg-gradient-to-l from-white via-white/85 to-transparent flex items-center justify-end pr-0.5">
+                      <button
+                        type="button"
+                        aria-label="Scroll male subcategories right"
+                        onClick={() => {
+                          const el = document.getElementById("fashion-male-sub-scroll");
+                          if (el) el.scrollBy({ left: 180, behavior: "smooth" });
+                        }}
+                        className="pointer-events-auto bg-white hover:bg-orange-500 text-slate-600 hover:text-white border border-slate-200 hover:border-orange-500 shadow-sm w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold cursor-pointer transition-all"
+                      >
+                        →
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {selectedGender === "Female" && (
+                  <div className="relative flex items-center">
+                    <div
+                      id="fashion-female-sub-scroll"
+                      className="flex gap-2 overflow-x-auto py-1 pr-10 scrollbar-none scroll-smooth w-full"
+                    >
+                      {femaleItems.map((item, idx) => {
+                        const isSubSelected = selectedSubCategory === item;
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => handleSubCategoryClick(item)}
+                            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition shrink-0 ${
+                              isSubSelected
+                                ? "bg-pink-500 text-white shadow"
+                                : "bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100"
+                            }`}
+                          >
+                            {item}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-10 bg-gradient-to-l from-white via-white/85 to-transparent flex items-center justify-end pr-0.5">
+                      <button
+                        type="button"
+                        aria-label="Scroll female subcategories right"
+                        onClick={() => {
+                          const el = document.getElementById("fashion-female-sub-scroll");
+                          if (el) el.scrollBy({ left: 180, behavior: "smooth" });
+                        }}
+                        className="pointer-events-auto bg-white hover:bg-pink-500 text-slate-600 hover:text-white border border-slate-200 hover:border-pink-500 shadow-sm w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold cursor-pointer transition-all"
+                      >
+                        →
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {currentGeneralSubs.length > 0 && (
+              <div className="pt-2 border-t border-slate-100 relative flex items-center">
+                <div
+                  id="general-sub-scroll"
+                  className="flex gap-2 overflow-x-auto py-1 pr-10 scrollbar-none items-center scroll-smooth w-full"
+                >
+                  <span className="text-xs font-bold text-slate-500 mr-1 shrink-0">সাব-ক্যাটাগরি:</span>
+                  {["All", ...currentGeneralSubs].map((subItem, idx) => {
+                    const isSubSelected =
+                      (subItem === "All" && (!selectedSubCategory || selectedSubCategory === "All")) ||
+                      selectedSubCategory === subItem;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => handleSubCategoryClick(subItem)}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition shrink-0 ${
+                          isSubSelected
+                            ? "bg-orange-500 text-white shadow"
+                            : "bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100"
+                        }`}
+                      >
+                        {subItem === "All" ? `All- ${selectedMainCategory}` : subItem}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* ডানদিকে আরও সাব-ক্যাটাগরি আছে বোঝানোর গ্র্যাডিয়েন্ট ও স্ক্রল বাটন */}
+                <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-10 bg-gradient-to-l from-white via-white/85 to-transparent flex items-center justify-end pr-0.5">
+                  <button
+                    type="button"
+                    aria-label="Scroll subcategories right"
+                    onClick={() => {
+                      const el = document.getElementById("general-sub-scroll");
+                      if (el) el.scrollBy({ left: 180, behavior: "smooth" });
+                    }}
+                    className="pointer-events-auto bg-white hover:bg-orange-500 text-slate-600 hover:text-white border border-slate-200 hover:border-orange-500 shadow-sm w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold cursor-pointer transition-all"
+                  >
+                    →
+                  </button>
                 </div>
               </div>
             )}
@@ -753,7 +990,7 @@ export default function Home() {
       {/* ================= PROFESSIONAL FOOTER SECTION ================= */}
       <footer className="bg-slate-900 text-slate-300 pt-16 pb-8 border-t border-slate-800 mt-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 md:grid-cols-4 gap-10 pb-12 border-b border-slate-800">
-          
+
           <div className="space-y-4">
             <Link href="/" className="text-2xl font-black tracking-tight text-white flex items-center gap-2">
               <span className="bg-orange-500 text-white p-1.5 rounded-lg text-lg">🛍️</span> {settings.siteName}
@@ -762,7 +999,7 @@ export default function Home() {
               আপনার আস্থার অনলাইন শপ। সাশ্রয়ী মূল্যে সেরা মানের প্রিমিয়াম পণ্য এখন আপনার দোরগোড়ায়। শতভাগ ক্যাশ অন ডেলিভারি সুবিধা!
             </p>
             <div className="pt-2">
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">সহায়তা ও হটলাইন:</p>
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">সহায়তা ও হটলাইন:</p>
               <a href={`tel:${settings.whatsappNumber}`} className="text-orange-400 font-extrabold text-base hover:underline">
                 📞 01321901053
               </a>
@@ -790,10 +1027,10 @@ export default function Home() {
 
           <div className="space-y-4">
             <h3 className="text-white font-bold text-base tracking-wide border-l-2 border-orange-500 pl-3">
-              জনপ্রিয় ক্যাটাগরি
+              জনপ্রিয় ক্যাটাগরি
             </h3>
             <ul className="space-y-2.5 text-sm grid grid-cols-2">
-              {["Fashion", "Electronics", "Sports", "Watches", "Shoes", "Bags"].map((cat) => (
+              {configuredCategories.slice(0, 6).map((cat) => (
                 <li key={cat}>
                   <button
                     type="button"
@@ -826,12 +1063,12 @@ export default function Home() {
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 flex flex-col md:flex-row justify-between items-center text-xs text-slate-400 gap-4">
           <p>© {new Date().getFullYear()} <span className="text-white font-semibold">{settings.siteName}</span>. সর্বস্বত্ব সংরক্ষিত।</p>
-          
+
           <div className="flex items-center gap-2 bg-slate-800/80 px-4 py-2 rounded-xl border border-slate-700 shadow-inner">
             <span className="text-slate-400">Developed by</span>
-            <a 
-              href="https://portfolio-jse5.vercel.app" 
-              target="_blank" 
+            <a
+              href="https://portfolio-jse5.vercel.app"
+              target="_blank"
               rel="noopener noreferrer"
               className="text-orange-400 font-bold hover:underline flex items-center gap-1 transition-all hover:text-orange-300"
             >

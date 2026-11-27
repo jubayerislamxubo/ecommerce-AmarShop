@@ -19,10 +19,21 @@ export async function POST(req) {
     await connectDB();
     const body = await req.json();
 
-    // অ্যাডমিন প্যানেল থেকে আসা ডেটার সাথে রেটিং নিশ্চিত করা (যদি না থাকে তবে ডিফল্ট "4.9" থাকবে)
+    const fallbackImage = Array.isArray(body.images) && body.images.length > 0 ? body.images[0] : "";
+    const cleanedVariants = Array.isArray(body.variants)
+      ? body.variants
+          .map((v) => ({
+            colorName: typeof v?.colorName === "string" ? v.colorName.trim() : "",
+            image: typeof v?.image === "string" && v.image.trim() ? v.image.trim() : fallbackImage,
+          }))
+          .filter((v) => v.colorName || v.image)
+      : [];
+
+    // অ্যাডমিন প্যানেল থেকে আসা ডেটার সাথে রেটিং ও ভ্যারিয়েন্ট নিশ্চিত করা
     const productData = {
       ...body,
       rating: body.rating || "4.9",
+      variants: cleanedVariants,
     };
 
     const newProduct = await Product.create(productData);

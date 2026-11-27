@@ -25,17 +25,30 @@ export async function POST(req) {
       const existingTrx = await Order.findOne({ transactionId: body.transactionId.trim() });
       if (existingTrx) {
         return NextResponse.json(
-          { error: "এই Transaction ID টি ইতিপূর্বে ব্যবহৃত হয়েছে! সঠিক TrxID দিন।" },
+          { error: "এই Transaction ID টি ইতিপূর্বে ব্যবহৃত হয়েছে! সঠিক TrxID দিন।" },
           { status: 400 }
         );
       }
     }
 
-    const newOrder = await Order.create(body);
+    const normalizedItems = Array.isArray(body.items)
+      ? body.items.map((item) => ({
+          ...item,
+          color: typeof item?.color === "string" ? item.color.trim() : "",
+          image: item?.variantImage || item?.image || "",
+        }))
+      : body.items;
+
+    const orderData = {
+      ...body,
+      items: normalizedItems,
+    };
+
+    const newOrder = await Order.create(orderData);
     return NextResponse.json(newOrder, { status: 201 });
   } catch (error) {
     console.error("POST Order Error Details:", error); // এটি আপনার টার্মিনালে আসল এরর প্রিন্ট করবে
-    return NextResponse.json({ error: error.message || "অর্ডার সাবমিট করতে সমস্যা হয়েছে।" }, { status: 500 });
+    return NextResponse.json({ error: error.message || "অর্ডার সাবমিট করতে সমস্যা হয়েছে।" }, { status: 500 });
   }
 }
 

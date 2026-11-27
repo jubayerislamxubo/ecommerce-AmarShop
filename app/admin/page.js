@@ -9,8 +9,8 @@ const ADMIN_EMAILS = [
   "mdjubayerislamjubo60@gmail.com",
 ];
 
-// ক্যাটাগরি ও সাব-ক্যাটাগরির লিস্ট
-const MAIN_CATEGORIES = [
+// ডিফল্ট ক্যাটাগরি ও সাব-ক্যাটাগরির লিস্ট
+const DEFAULT_MAIN_CATEGORIES = [
   "Fashion",
   "Electronics",
   "Sports",
@@ -21,22 +21,42 @@ const MAIN_CATEGORIES = [
   "Cosmetics",
 ];
 
-const MALE_ITEMS = [
-  "Shirt", "Pant", "T-Shirt", "Panjabi", "Cap", "Polo Shirt", "Formal Suit", 
-  "Blazer", "Hoodies", "Jacket", "Sweatshirt", "Denim Jeans", "Cargo Pant", 
-  "Chinos", "Pajama", "Lungi", "Waistcoat", "Tracksuit", "Joggers", 
+const DEFAULT_MALE_ITEMS = [
+  "Shirt", "Pant", "T-Shirt", "Panjabi", "Cap", "Polo Shirt", "Formal Suit",
+  "Blazer", "Hoodies", "Jacket", "Sweatshirt", "Denim Jeans", "Cargo Pant",
+  "Chinos", "Pajama", "Lungi", "Waistcoat", "Tracksuit", "Joggers",
   "Boxer / Innerwear", "Winter Coat", "Overcoat", "Windbreaker", "Cardigan", "Kurta for Men"
 ];
 
-const FEMALE_ITEMS = [
-  "Saree", "Kurti", "Three-Piece", "Hijab", "Abaya", "Maxi Dress", "Lehenga", 
-  "Gown", "Salwar Kameez", "Skirt", "Tops", "Tunics", "Kaftan", "Palazzo", 
-  "Leggings", "Jeggings", "Crop Top", "Blouse", "Petticoat", "Oversized T-Shirt for Women", 
+const DEFAULT_FEMALE_ITEMS = [
+  "Saree", "Kurti", "Three-Piece", "Hijab", "Abaya", "Maxi Dress", "Lehenga",
+  "Gown", "Salwar Kameez", "Skirt", "Tops", "Tunics", "Kaftan", "Palazzo",
+  "Leggings", "Jeggings", "Crop Top", "Blouse", "Petticoat", "Oversized T-Shirt for Women",
   "Cardigan for Women", "Shrug", "Poncho", "Nightwear / Nighty", "Burqa"
 ];
 
 // উপলব্ধ সাইজ অপশনস
 const AVAILABLE_SIZES = ["S", "M", "L", "XL", "XXL", "Free Size"];
+
+const createInitialProductForm = (
+  defaultCategory = "Fashion",
+  defaultGender = "Male",
+  defaultSubCategory = "Shirt"
+) => ({
+  title: "",
+  description: "",
+  category: defaultCategory,
+  gender: defaultGender,
+  subCategory: defaultSubCategory,
+  sizes: ["M", "L", "XL"], // ডিফল্ট সাইজ সিলেকশন
+  imageUrl: "",
+  variants: [], // রঙ বা ডিজাইন ভ্যারিয়েন্ট: [{ colorName: "", image: "" }]
+  regularPrice: "",
+  discountPercentage: 0,
+  rating: "4.9", // ডিফল্ট রেটিং
+  stock: 10,
+  isTrending: false,
+});
 
 export default function AdminDashboard() {
   const { data: session, status } = useSession();
@@ -46,6 +66,13 @@ export default function AdminDashboard() {
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(false);
+
+  // নতুন ক্যাটাগরি বা সাব-ক্যাটাগরি যোগ করার ইনপুট স্টেট
+  const [newMainCategory, setNewMainCategory] = useState("");
+  const [newMaleSubCategory, setNewMaleSubCategory] = useState("");
+  const [newFemaleSubCategory, setNewFemaleSubCategory] = useState("");
+  const [selectedCategoryForSub, setSelectedCategoryForSub] = useState("");
+  const [newGeneralSubCategory, setNewGeneralSubCategory] = useState("");
 
   // অ্যাডমিন সিকিউরিটি চেক
   useEffect(() => {
@@ -57,26 +84,15 @@ export default function AdminDashboard() {
     }
   }, [session, status, router]);
 
-  const [productForm, setProductForm] = useState({
-    title: "",
-    description: "",
-    category: "Fashion",
-    gender: "Male",
-    subCategory: "Shirt",
-    sizes: ["M", "L", "XL"], // ডিফল্ট সাইজ সিলেকশন
-    imageUrl: "",
-    regularPrice: "",
-    discountPercentage: 0,
-    rating: "4.9", // ডিফল্ট রেটিং
-    stock: 10,
-    isTrending: false,
-  });
-
   const [settings, setSettings] = useState({
     siteName: "Amar Shop",
     primaryColor: "#0F172A",
     actionColor: "#F97316",
     bgColor: "#F8FAFC",
+    categories: DEFAULT_MAIN_CATEGORIES,
+    maleSubCategories: DEFAULT_MALE_ITEMS,
+    femaleSubCategories: DEFAULT_FEMALE_ITEMS,
+    categorySubCategories: {},
     bkashNumber: "",
     nagadNumber: "",
     rocketNumber: "",
@@ -86,6 +102,44 @@ export default function AdminDashboard() {
     messengerUsername: "",
     sliders: [{ imageUrl: "", title: "", subtitle: "" }],
   });
+
+  const mainCategories =
+    Array.isArray(settings.categories) && settings.categories.length > 0
+      ? settings.categories
+      : DEFAULT_MAIN_CATEGORIES;
+  const maleItems =
+    Array.isArray(settings.maleSubCategories) && settings.maleSubCategories.length > 0
+      ? settings.maleSubCategories
+      : DEFAULT_MALE_ITEMS;
+  const femaleItems =
+    Array.isArray(settings.femaleSubCategories) && settings.femaleSubCategories.length > 0
+      ? settings.femaleSubCategories
+      : DEFAULT_FEMALE_ITEMS;
+  const categorySubMap =
+    settings.categorySubCategories && typeof settings.categorySubCategories === "object"
+      ? settings.categorySubCategories
+      : {};
+
+  const nonFashionCategories = mainCategories.filter(
+    (c) => c.trim().toLowerCase() !== "fashion"
+  );
+  const activeSubTargetCategory =
+    selectedCategoryForSub && mainCategories.includes(selectedCategoryForSub)
+      ? selectedCategoryForSub
+      : nonFashionCategories[0] || mainCategories[0] || "Electronics";
+
+  const getCategorySubList = (catName) => {
+    if (!catName) return [];
+    if (Array.isArray(categorySubMap[catName])) return categorySubMap[catName];
+    const matchedKey = Object.keys(categorySubMap).find(
+      (k) => k.trim().toLowerCase() === catName.trim().toLowerCase()
+    );
+    return matchedKey && Array.isArray(categorySubMap[matchedKey]) ? categorySubMap[matchedKey] : [];
+  };
+
+  const [productForm, setProductForm] = useState(() =>
+    createInitialProductForm(DEFAULT_MAIN_CATEGORIES[0], "Male", DEFAULT_MALE_ITEMS[0])
+  );
 
   useEffect(() => {
     if (session && ADMIN_EMAILS.includes(session.user?.email)) {
@@ -107,14 +161,143 @@ export default function AdminDashboard() {
       if (Array.isArray(prodData)) setProducts(prodData);
       if (Array.isArray(ordData)) setOrders(ordData);
       if (setData && !setData.error) {
+        const loadedCategories =
+          Array.isArray(setData.categories) && setData.categories.length > 0
+            ? setData.categories
+            : DEFAULT_MAIN_CATEGORIES;
+        const loadedMaleSub =
+          Array.isArray(setData.maleSubCategories) && setData.maleSubCategories.length > 0
+            ? setData.maleSubCategories
+            : DEFAULT_MALE_ITEMS;
+        const loadedFemaleSub =
+          Array.isArray(setData.femaleSubCategories) && setData.femaleSubCategories.length > 0
+            ? setData.femaleSubCategories
+            : DEFAULT_FEMALE_ITEMS;
+        const loadedCategorySubMap =
+          setData.categorySubCategories && typeof setData.categorySubCategories === "object"
+            ? setData.categorySubCategories
+            : {};
+
         setSettings({
           ...setData,
-          sliders: setData.sliders && setData.sliders.length > 0 ? setData.sliders : [{ imageUrl: "", title: "", subtitle: "" }]
+          categories: loadedCategories,
+          maleSubCategories: loadedMaleSub,
+          femaleSubCategories: loadedFemaleSub,
+          categorySubCategories: loadedCategorySubMap,
+          sliders:
+            setData.sliders && setData.sliders.length > 0
+              ? setData.sliders
+              : [{ imageUrl: "", title: "", subtitle: "" }],
         });
+
+        const nextCat = loadedCategories.includes(productForm.category)
+          ? productForm.category
+          : loadedCategories[0] || "Fashion";
+        const isFashionCat = nextCat.trim().toLowerCase() === "fashion";
+        const generalSubs = loadedCategorySubMap[nextCat] || [];
+
+        setProductForm((prev) => ({
+          ...prev,
+          category: nextCat,
+          subCategory: isFashionCat
+            ? prev.gender === "Female"
+              ? loadedFemaleSub.includes(prev.subCategory)
+                ? prev.subCategory
+                : loadedFemaleSub[0] || ""
+              : loadedMaleSub.includes(prev.subCategory)
+              ? prev.subCategory
+              : loadedMaleSub[0] || ""
+            : generalSubs.includes(prev.subCategory)
+            ? prev.subCategory
+            : generalSubs[0] || "",
+        }));
       }
     } catch (err) {
       console.error("Error loading admin data:", err);
     }
+  };
+
+  // ক্যাটাগরি ও সাব-ক্যাটাগরি যোগ, এডিট ও ডিলিট হ্যান্ডলার
+  const handleAddListItem = (fieldKey, rawValue, resetInput) => {
+    const trimmed = (rawValue || "").trim();
+    if (!trimmed) return;
+    setSettings((prev) => {
+      const currentList = Array.isArray(prev[fieldKey]) ? prev[fieldKey] : [];
+      const exists = currentList.some((item) => item.toLowerCase() === trimmed.toLowerCase());
+      if (exists) return prev;
+      return {
+        ...prev,
+        [fieldKey]: [...currentList, trimmed],
+      };
+    });
+    resetInput("");
+  };
+
+  const handleEditListItem = (fieldKey, index, newValue) => {
+    setSettings((prev) => {
+      const currentList = [...(prev[fieldKey] || [])];
+      currentList[index] = newValue;
+      return {
+        ...prev,
+        [fieldKey]: currentList,
+      };
+    });
+  };
+
+  const handleDeleteListItem = (fieldKey, index) => {
+    setSettings((prev) => {
+      const currentList = (prev[fieldKey] || []).filter((_, i) => i !== index);
+      return {
+        ...prev,
+        [fieldKey]: currentList,
+      };
+    });
+  };
+
+  // যেকোনো Main Category-এর Sub-Category হ্যান্ডলার
+  const handleAddGeneralSub = () => {
+    const trimmed = (newGeneralSubCategory || "").trim();
+    if (!trimmed || !activeSubTargetCategory) return;
+    setSettings((prev) => {
+      const currentMap = { ...(prev.categorySubCategories || {}) };
+      const existingSubs = Array.isArray(currentMap[activeSubTargetCategory])
+        ? currentMap[activeSubTargetCategory]
+        : [];
+      if (existingSubs.some((s) => s.toLowerCase() === trimmed.toLowerCase())) {
+        return prev;
+      }
+      currentMap[activeSubTargetCategory] = [...existingSubs, trimmed];
+      return {
+        ...prev,
+        categorySubCategories: currentMap,
+      };
+    });
+    setNewGeneralSubCategory("");
+  };
+
+  const handleEditGeneralSub = (catName, subIdx, newValue) => {
+    setSettings((prev) => {
+      const currentMap = { ...(prev.categorySubCategories || {}) };
+      const updatedSubs = [...(currentMap[catName] || [])];
+      updatedSubs[subIdx] = newValue;
+      currentMap[catName] = updatedSubs;
+      return {
+        ...prev,
+        categorySubCategories: currentMap,
+      };
+    });
+  };
+
+  const handleDeleteGeneralSub = (catName, subIdx) => {
+    setSettings((prev) => {
+      const currentMap = { ...(prev.categorySubCategories || {}) };
+      const updatedSubs = (currentMap[catName] || []).filter((_, i) => i !== subIdx);
+      currentMap[catName] = updatedSubs;
+      return {
+        ...prev,
+        categorySubCategories: currentMap,
+      };
+    });
   };
 
   const handleImageFileChange = (e, callback) => {
@@ -138,6 +321,29 @@ export default function AdminDashboard() {
     }
   };
 
+  // রঙ বা ডিজাইন ভ্যারিয়েন্ট যোগ/আপডেট/মুছে ফেলার হ্যান্ডলার
+  const handleAddVariant = () => {
+    setProductForm((prev) => ({
+      ...prev,
+      variants: [...(prev.variants || []), { colorName: "", image: prev.imageUrl || "" }],
+    }));
+  };
+
+  const handleVariantChange = (index, field, value) => {
+    setProductForm((prev) => {
+      const updated = [...(prev.variants || [])];
+      updated[index] = { ...updated[index], [field]: value };
+      return { ...prev, variants: updated };
+    });
+  };
+
+  const handleRemoveVariant = (index) => {
+    setProductForm((prev) => ({
+      ...prev,
+      variants: (prev.variants || []).filter((_, i) => i !== index),
+    }));
+  };
+
   // নিখুঁতভাবে প্রোডাক্ট সেভ করার হ্যান্ডলার
   const handleAddProduct = async (e) => {
     e.preventDefault();
@@ -149,20 +355,29 @@ export default function AdminDashboard() {
     setLoading(true);
 
     const catTrimmed = productForm.category.trim().toLowerCase();
+    const isFashion = catTrimmed === "fashion";
     const isFashionOrJersey = catTrimmed === "fashion" || catTrimmed === "jersey";
+
+    const cleanedVariants = (productForm.variants || [])
+      .map((v) => ({
+        colorName: (v.colorName || "").trim(),
+        image: (v.image || "").trim() || productForm.imageUrl,
+      }))
+      .filter((v) => v.colorName || v.image);
 
     const payload = {
       title: productForm.title,
       description: productForm.description,
       category: productForm.category,
-      gender: catTrimmed === "fashion" ? productForm.gender : "",
-      subCategory: catTrimmed === "fashion" ? productForm.subCategory : "",
+      gender: isFashion ? productForm.gender : "",
+      subCategory: productForm.subCategory || "",
       sizes: isFashionOrJersey ? productForm.sizes : [],
       regularPrice: Number(productForm.regularPrice),
       discountPercentage: Number(productForm.discountPercentage),
       rating: productForm.rating || "4.9", // রেটিং ডাটাবেজে পাঠানো হচ্ছে
       stock: Number(productForm.stock),
       images: [productForm.imageUrl],
+      variants: cleanedVariants,
       isTrending: productForm.isTrending,
     };
 
@@ -175,20 +390,12 @@ export default function AdminDashboard() {
 
       if (res.ok) {
         alert("প্রোডাক্ট সফলভাবে যোগ হয়েছে!");
-        setProductForm({
-          title: "",
-          description: "",
-          category: "Fashion",
-          gender: "Male",
-          subCategory: "Shirt",
-          sizes: ["M", "L", "XL"],
-          imageUrl: "",
-          regularPrice: "",
-          discountPercentage: 0,
-          rating: "4.9",
-          stock: 10,
-          isTrending: false,
-        });
+        const firstCat = mainCategories[0] || "Fashion";
+        const isFirstFashion = firstCat.trim().toLowerCase() === "fashion";
+        const firstSubs = isFirstFashion ? maleItems : getCategorySubList(firstCat);
+        setProductForm(
+          createInitialProductForm(firstCat, isFirstFashion ? "Male" : "", firstSubs[0] || "")
+        );
         fetchData();
       } else {
         alert("প্রোডাক্ট যোগ করতে সমস্যা হয়েছে!");
@@ -218,17 +425,54 @@ export default function AdminDashboard() {
   const handleSaveSettings = async (e) => {
     e.preventDefault();
     setLoading(true);
-    const res = await fetch("/api/settings", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(settings),
-    });
-    if (res.ok) {
-      alert("সেটিংস ও স্লাইডার সফলভাবে আপডেট হয়েছে!");
-    }
-    setLoading(false);
-  };
 
+    const cleanedCategories = (settings.categories || []).map((c) => c.trim()).filter(Boolean);
+    const cleanedCatSubMap = {};
+    for (const catName of cleanedCategories) {
+      const subs = getCategorySubList(catName)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      cleanedCatSubMap[catName] = Array.from(new Set(subs));
+    }
+
+    const cleanedPayload = {
+      ...settings,
+      categories: cleanedCategories,
+      maleSubCategories: (settings.maleSubCategories || []).map((c) => c.trim()).filter(Boolean),
+      femaleSubCategories: (settings.femaleSubCategories || []).map((c) => c.trim()).filter(Boolean),
+      categorySubCategories: cleanedCatSubMap,
+    };
+
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(cleanedPayload),
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        setSettings((prev) => ({
+          ...prev,
+          ...updated,
+          categories: updated.categories?.length ? updated.categories : DEFAULT_MAIN_CATEGORIES,
+          maleSubCategories: updated.maleSubCategories?.length ? updated.maleSubCategories : DEFAULT_MALE_ITEMS,
+          femaleSubCategories: updated.femaleSubCategories?.length ? updated.femaleSubCategories : DEFAULT_FEMALE_ITEMS,
+          categorySubCategories:
+            updated.categorySubCategories && typeof updated.categorySubCategories === "object"
+              ? updated.categorySubCategories
+              : cleanedCatSubMap,
+        }));
+        alert("সেটিংস, ক্যাটাগরি ও স্লাইডার সফলভাবে আপডেট হয়েছে!");
+      } else {
+        alert("সেটিংস সেভ করতে সমস্যা হয়েছে!");
+      }
+    } catch (err) {
+      console.error("Save settings error:", err);
+      alert("সার্ভারে সংযোগ করতে সমস্যা হয়েছে!");
+    } finally {
+      setLoading(false);
+    }
+  };
   const handleAddSlider = () => {
     setSettings({
       ...settings,
@@ -250,7 +494,10 @@ export default function AdminDashboard() {
   }
 
   const activeCategoryTrimmed = productForm.category.trim().toLowerCase();
+  const isFashionSelectedInForm = activeCategoryTrimmed === "fashion";
   const showSizeSelectionInAdmin = activeCategoryTrimmed === "fashion" || activeCategoryTrimmed === "jersey";
+  const generalSubOptionsForSelectedCat = getCategorySubList(productForm.category);
+  const activeCategorySubs = getCategorySubList(activeSubTargetCategory);
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-800">
@@ -319,6 +566,11 @@ export default function AdminDashboard() {
                           {order.items?.map((item, idx) => (
                             <div key={idx} className="space-y-0.5">
                               <span className="font-semibold">{item.title}</span> (x{item.quantity})
+                              {item.color && (
+                                <span className="block text-xs font-semibold text-slate-700">
+                                  Color: {item.color}
+                                </span>
+                              )}
                               {item.size && (
                                 <span className="block text-xs font-bold text-orange-600">
                                   Size: {item.size}
@@ -371,7 +623,7 @@ export default function AdminDashboard() {
                 onChange={(e) => setProductForm({ ...productForm, title: e.target.value })}
                 className="w-full border p-2 rounded text-sm"
               />
-              
+
               {/* Main Category Selection */}
               <div>
                 <label className="block text-xs font-semibold mb-1">Main Category</label>
@@ -379,23 +631,25 @@ export default function AdminDashboard() {
                   value={productForm.category}
                   onChange={(e) => {
                     const newCat = e.target.value;
-                    setProductForm({ 
-                      ...productForm, 
+                    const isFashionCat = newCat.trim().toLowerCase() === "fashion";
+                    const generalSubs = getCategorySubList(newCat);
+                    setProductForm({
+                      ...productForm,
                       category: newCat,
-                      gender: newCat === "Fashion" ? "Male" : "",
-                      subCategory: newCat === "Fashion" ? MALE_ITEMS[0] : ""
+                      gender: isFashionCat ? "Male" : "",
+                      subCategory: isFashionCat ? (maleItems[0] || "") : (generalSubs[0] || "")
                     });
                   }}
                   className="w-full border p-2 rounded text-sm bg-white cursor-pointer"
                 >
-                  {MAIN_CATEGORIES.map((cat, idx) => (
+                  {mainCategories.map((cat, idx) => (
                     <option key={idx} value={cat}>{cat}</option>
                   ))}
                 </select>
               </div>
 
               {/* Conditional Gender & Sub-category for Fashion */}
-              {productForm.category === "Fashion" && (
+              {isFashionSelectedInForm && (
                 <div className="grid grid-cols-2 gap-2 bg-slate-50 p-2.5 rounded border">
                   <div>
                     <label className="block text-[11px] font-semibold mb-1">Gender</label>
@@ -406,7 +660,7 @@ export default function AdminDashboard() {
                         setProductForm({
                           ...productForm,
                           gender: newGender,
-                          subCategory: newGender === "Male" ? MALE_ITEMS[0] : FEMALE_ITEMS[0]
+                          subCategory: newGender === "Male" ? (maleItems[0] || "") : (femaleItems[0] || "")
                         });
                       }}
                       className="w-full border p-1.5 rounded text-xs bg-white cursor-pointer"
@@ -423,11 +677,30 @@ export default function AdminDashboard() {
                       className="w-full border p-1.5 rounded text-xs bg-white cursor-pointer"
                     >
                       {productForm.gender === "Male"
-                        ? MALE_ITEMS.map((item, idx) => <option key={idx} value={item}>{item}</option>)
-                        : FEMALE_ITEMS.map((item, idx) => <option key={idx} value={item}>{item}</option>)
+                        ? maleItems.map((item, idx) => <option key={idx} value={item}>{item}</option>)
+                        : femaleItems.map((item, idx) => <option key={idx} value={item}>{item}</option>)
                       }
                     </select>
                   </div>
+                </div>
+              )}
+
+              {/* Sub-category selector for any other Main Category when configured */}
+              {!isFashionSelectedInForm && generalSubOptionsForSelectedCat.length > 0 && (
+                <div className="bg-slate-50 p-2.5 rounded border">
+                  <label className="block text-[11px] font-semibold mb-1">
+                    {productForm.category} Sub-Category
+                  </label>
+                  <select
+                    value={productForm.subCategory}
+                    onChange={(e) => setProductForm({ ...productForm, subCategory: e.target.value })}
+                    className="w-full border p-1.5 rounded text-xs bg-white cursor-pointer"
+                  >
+                    <option value="">-- Select Sub-Category --</option>
+                    {generalSubOptionsForSelectedCat.map((subItem, idx) => (
+                      <option key={idx} value={subItem}>{subItem}</option>
+                    ))}
+                  </select>
                 </div>
               )}
 
@@ -435,7 +708,7 @@ export default function AdminDashboard() {
               {showSizeSelectionInAdmin && (
                 <div className="bg-orange-50/70 border border-orange-200 p-3 rounded-lg space-y-2">
                   <label className="block text-xs font-bold text-orange-900">
-                    👕 Available Sizes (যে সাইজগুলো এভিয়েবল টিক দিন):
+                    👕 Available Sizes (যে সাইজগুলো এভিয়েবল টিক দিন):
                   </label>
                   <div className="flex flex-wrap gap-2">
                     {AVAILABLE_SIZES.map((sz, idx) => {
@@ -483,6 +756,77 @@ export default function AdminDashboard() {
                 {productForm.imageUrl && (
                   <img src={productForm.imageUrl} alt="Preview" className="w-16 h-16 object-cover rounded border mt-1" />
                 )}
+              </div>
+
+              {/* ================= COLOR / DESIGN VARIANTS (সব ক্যাটাগরির জন্য অপশনাল) ================= */}
+              <div className="bg-slate-50 border border-slate-200 p-3 rounded-lg space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-xs font-bold text-slate-800">
+                    🎨 Color / Design Variants (ঐচ্ছিক)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleAddVariant}
+                    className="text-xs font-bold bg-slate-800 text-white px-2.5 py-1 rounded hover:bg-slate-900 flex items-center gap-1 cursor-pointer"
+                  >
+                    <FaPlus className="text-[10px]" /> Add Variant
+                  </button>
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  একাধিক রঙ বা ডিজাইনের ছবি থাকলে প্রতিটি রঙের নাম ও ছবি দিন। না দিলেও সাধারণভাবে প্রোডাক্ট সেভ হবে।
+                </p>
+
+                {(productForm.variants || []).map((variant, idx) => (
+                  <div key={idx} className="bg-white border border-slate-200 p-2.5 rounded-lg space-y-2">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        placeholder="রঙ বা ডিজাইনের নাম (যেমন: Sky, Black)"
+                        value={variant.colorName}
+                        onChange={(e) => handleVariantChange(idx, "colorName", e.target.value)}
+                        className="flex-1 border p-1.5 rounded text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveVariant(idx)}
+                        className="text-red-600 hover:bg-red-50 p-1.5 rounded cursor-pointer"
+                        title="Remove Variant"
+                      >
+                        <FaTrash className="text-xs" />
+                      </button>
+                    </div>
+
+                    <input
+                      type="url"
+                      placeholder="এই রঙ/ডিজাইনের ছবির URL"
+                      value={variant.image}
+                      onChange={(e) => handleVariantChange(idx, "image", e.target.value)}
+                      className="w-full border p-1.5 rounded text-xs"
+                    />
+
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="cursor-pointer bg-slate-100 border border-dashed border-slate-300 px-2 py-1 rounded text-[11px] font-semibold text-slate-700 hover:bg-slate-200 flex items-center gap-1">
+                        <FaCamera /> ছবি আপলোড
+                        <input
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          className="hidden"
+                          onChange={(e) =>
+                            handleImageFileChange(e, (url) => handleVariantChange(idx, "image", url))
+                          }
+                        />
+                      </label>
+                      {variant.image && (
+                        <img
+                          src={variant.image}
+                          alt={variant.colorName || `Variant ${idx + 1}`}
+                          className="w-10 h-10 object-cover rounded border"
+                        />
+                      )}
+                    </div>
+                  </div>
+                ))}
               </div>
 
               {/* Price, Discount & Rating Inputs */}
@@ -565,6 +909,11 @@ export default function AdminDashboard() {
                               Sizes: {prod.sizes.join(", ")}
                             </p>
                           )}
+                          {prod.variants && prod.variants.length > 0 && (
+                            <p className="text-xs font-semibold text-slate-700 mt-0.5">
+                              Colors ({prod.variants.length}): {prod.variants.map((v) => v.colorName).filter(Boolean).join(", ") || "Added"}
+                            </p>
+                          )}
                           <p className="text-sm font-semibold">
                             ৳{finalPrice}{" "}
                             {prod.discountPercentage > 0 && (
@@ -592,6 +941,221 @@ export default function AdminDashboard() {
         {activeTab === "settings" && (
           <form onSubmit={handleSaveSettings} className="bg-white p-6 rounded-lg shadow space-y-6">
             <h2 className="text-xl font-bold border-b pb-2">Website Color Theme & General Settings</h2>
+
+            {/* ================= CATEGORY & SUB-CATEGORY MANAGER ================= */}
+            <div className="space-y-4 bg-slate-50 p-4 rounded-lg border border-slate-200">
+              <div>
+                <h3 className="font-bold text-slate-800">🗂️ Main Category & Sub-Category Manager</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Main Category বা যেকোনো ক্যাটাগরির একাধিক Sub-Category যোগ, এডিট ও ডিলিট করুন—তারপর নিচে Save বাটনে ক্লিক করুন।
+                </p>
+              </div>
+
+              {/* Main Categories */}
+              <div className="bg-white p-3.5 rounded-lg border space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-slate-800 uppercase tracking-wide">
+                    Main Categories ({mainCategories.length})
+                  </label>
+                  <div className="flex gap-2 w-full sm:w-auto">
+                    <input
+                      type="text"
+                      placeholder="Add Main Catagory"
+                      value={newMainCategory}
+                      onChange={(e) => setNewMainCategory(e.target.value)}
+                      className="border p-1.5 rounded text-xs flex-1 sm:w-48"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleAddListItem("categories", newMainCategory, setNewMainCategory)}
+                      className="bg-slate-900 text-white text-xs font-bold px-3 py-1.5 rounded hover:bg-slate-800 flex items-center gap-1 cursor-pointer shrink-0"
+                    >
+                      <FaPlus className="text-[10px]" /> Add
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                  {mainCategories.map((cat, idx) => (
+                    <div key={idx} className="flex items-center gap-1.5 bg-slate-50 border p-1.5 rounded">
+                      <input
+                        type="text"
+                        value={cat}
+                        onChange={(e) => handleEditListItem("categories", idx, e.target.value)}
+                        className="border bg-white px-2 py-1 rounded text-xs font-semibold flex-1 min-w-0"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteListItem("categories", idx)}
+                        className="text-red-600 hover:bg-red-50 p-1.5 rounded cursor-pointer shrink-0"
+                        title="Delete Category"
+                      >
+                        <FaTrash className="text-xs" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Any Main Category Sub-Categories Manager */}
+              <div className="bg-white p-3.5 rounded-lg border space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="text-xs font-bold text-slate-800">
+                      📌 Sub-Categories:
+                    </label>
+                    <select
+                      value={activeSubTargetCategory}
+                      onChange={(e) => setSelectedCategoryForSub(e.target.value)}
+                      className="border bg-slate-50 px-2.5 py-1.5 rounded text-xs font-bold text-slate-800 cursor-pointer"
+                    >
+                      {mainCategories.map((cat, idx) => (
+                        <option key={idx} value={cat}>{cat}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="flex gap-1.5 w-full sm:w-auto">
+                    <input
+                      type="text"
+                      placeholder={`${activeSubTargetCategory}-এর নতুন Sub-Category`}
+                      value={newGeneralSubCategory}
+                      onChange={(e) => setNewGeneralSubCategory(e.target.value)}
+                      className="border p-1.5 rounded text-xs flex-1 sm:w-48"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddGeneralSub}
+                      className="bg-orange-600 text-white text-xs font-bold px-3 py-1.5 rounded hover:bg-orange-700 flex items-center gap-1 cursor-pointer shrink-0"
+                    >
+                      <FaPlus className="text-[10px]" /> Add Sub
+                    </button>
+                  </div>
+                </div>
+
+                {activeCategorySubs.length === 0 ? (
+                  <p className="text-xs text-slate-500">
+                    <strong>{activeSubTargetCategory}</strong> ক্যাটাগরিতে এখনো কোনো Sub-Category যোগ করা হয়নি। উপরে নাম লিখে <strong>Add Sub</strong> চাপুন।
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                    {activeCategorySubs.map((subItem, subIdx) => (
+                      <div key={subIdx} className="flex items-center gap-1.5 bg-slate-50 border p-1.5 rounded">
+                        <input
+                          type="text"
+                          value={subItem}
+                          onChange={(e) => handleEditGeneralSub(activeSubTargetCategory, subIdx, e.target.value)}
+                          className="border bg-white px-2 py-1 rounded text-xs flex-1 min-w-0"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteGeneralSub(activeSubTargetCategory, subIdx)}
+                          className="text-red-600 hover:bg-red-50 p-1 rounded cursor-pointer shrink-0"
+                          title="Delete Sub-Category"
+                        >
+                          <FaTrash className="text-xs" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Male & Female Sub-Categories */}
+              <div className="grid md:grid-cols-2 gap-4">
+                {/* Male Sub-Categories */}
+                <div className="bg-white p-3.5 rounded-lg border space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="text-xs font-bold text-slate-800">
+                      🧔 Male Sub-Categories ({maleItems.length})
+                    </label>
+                    <div className="flex gap-1.5 w-full sm:w-auto">
+                      <input
+                        type="text"
+                        placeholder="নতুন Male আইটেম"
+                        value={newMaleSubCategory}
+                        onChange={(e) => setNewMaleSubCategory(e.target.value)}
+                        className="border p-1.5 rounded text-xs flex-1 sm:w-36"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleAddListItem("maleSubCategories", newMaleSubCategory, setNewMaleSubCategory)}
+                        className="bg-slate-800 text-white text-xs font-bold px-2.5 py-1.5 rounded hover:bg-slate-900 flex items-center gap-1 cursor-pointer shrink-0"
+                      >
+                        <FaPlus className="text-[10px]" /> Add
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
+                    {maleItems.map((item, idx) => (
+                      <div key={idx} className="flex items-center gap-1.5 bg-slate-50 border p-1 rounded">
+                        <input
+                          type="text"
+                          value={item}
+                          onChange={(e) => handleEditListItem("maleSubCategories", idx, e.target.value)}
+                          className="border bg-white px-2 py-1 rounded text-xs flex-1 min-w-0"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteListItem("maleSubCategories", idx)}
+                          className="text-red-600 hover:bg-red-50 p-1 rounded cursor-pointer shrink-0"
+                          title="Delete Male Sub-Category"
+                        >
+                          <FaTrash className="text-xs" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Female Sub-Categories */}
+                <div className="bg-white p-3.5 rounded-lg border space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="text-xs font-bold text-slate-800">
+                      👩 Female Sub-Categories ({femaleItems.length})
+                    </label>
+                    <div className="flex gap-1.5 w-full sm:w-auto">
+                      <input
+                        type="text"
+                        placeholder="নতুন Female আইটেম"
+                        value={newFemaleSubCategory}
+                        onChange={(e) => setNewFemaleSubCategory(e.target.value)}
+                        className="border p-1.5 rounded text-xs flex-1 sm:w-36"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleAddListItem("femaleSubCategories", newFemaleSubCategory, setNewFemaleSubCategory)}
+                        className="bg-slate-800 text-white text-xs font-bold px-2.5 py-1.5 rounded hover:bg-slate-900 flex items-center gap-1 cursor-pointer shrink-0"
+                      >
+                        <FaPlus className="text-[10px]" /> Add
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
+                    {femaleItems.map((item, idx) => (
+                      <div key={idx} className="flex items-center gap-1.5 bg-slate-50 border p-1 rounded">
+                        <input
+                          type="text"
+                          value={item}
+                          onChange={(e) => handleEditListItem("femaleSubCategories", idx, e.target.value)}
+                          className="border bg-white px-2 py-1 rounded text-xs flex-1 min-w-0"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteListItem("femaleSubCategories", idx)}
+                          className="text-red-600 hover:bg-red-50 p-1 rounded cursor-pointer shrink-0"
+                          title="Delete Female Sub-Category"
+                        >
+                          <FaTrash className="text-xs" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
 
             <div>
               <h3 className="font-bold text-slate-700 mb-3">🎨 Dynamic Website Color Theme</h3>

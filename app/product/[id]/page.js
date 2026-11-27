@@ -1,7 +1,7 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import { FaWhatsapp, FaFacebookMessenger, FaShieldAlt, FaTruck, FaStar, FaCheckCircle } from "react-icons/fa";
+import { FaWhatsapp, FaFacebookMessenger, FaShieldAlt, FaTruck, FaStar, FaCheckCircle, FaChevronLeft, FaChevronRight, FaPlus, FaTrash } from "react-icons/fa";
 
 export default function ProductDetails({ params }) {
   // Next.js এর সর্বশেষ ভার্সন বা Suspense এরর এড়াতে নিরাপদ হ্যান্ডেলিং
@@ -24,9 +24,12 @@ export default function ProductDetails({ params }) {
   const [comments, setComments] = useState([]);
   const [newComment, setNewComment] = useState({ name: "", text: "", rating: 5 });
 
-  // সাইজ ও কোয়ান্টিটি স্টেট (ডিফল্ট সাইজ M সেট করা হলো)
+  // সাইজ, কালার/ডিজাইন ভ্যারিয়েন্ট ও কোয়ান্টিটি স্টেট
   const [selectedSize, setSelectedSize] = useState("M");
+  const [selectedVariantIndex, setSelectedVariantIndex] = useState(0);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
+  const [extraSelections, setExtraSelections] = useState([]);
   const [showFullDescription, setShowFullDescription] = useState(false);
 
   // অর্ডার ফর্ম স্টেট
@@ -72,6 +75,9 @@ export default function ProductDetails({ params }) {
         const found = data.find((p) => p._id === productId);
         if (found) {
           setProduct(found);
+          setSelectedVariantIndex(0);
+          setActiveImageIndex(0);
+          setExtraSelections([]);
           const cat = found.category?.trim().toLowerCase();
           if (cat === "fashion" || cat === "jersey") {
             const availableSizes = found.sizes && found.sizes.length > 0 ? found.sizes : ["S", "M", "L", "XL", "XXL"];
@@ -104,6 +110,130 @@ export default function ProductDetails({ params }) {
     }
   };
 
+  // ভ্যারিয়েন্ট ও গ্যালারি তালিকা তৈরি (সব ক্যাটাগরির জন্য অপশনাল)
+  const variants = useMemo(() => {
+    if (!product || !Array.isArray(product.variants)) return [];
+    const fallbackImg = product.images?.[0] || "https://via.placeholder.com/400";
+    return product.variants
+      .map((v, idx) => ({
+        colorName: (v?.colorName || "").trim() || `Option ${idx + 1}`,
+        image: (v?.image || "").trim() || fallbackImg,
+      }))
+      .filter((v) => v.image);
+  }, [product]);
+
+  const hasVariants = variants.length > 0;
+  const currentVariant = hasVariants ? variants[selectedVariantIndex] || variants[0] : null;
+
+  const galleryItems = useMemo(() => {
+    if (!product) return [];
+    const fallbackImg = product.images?.[0] || "https://via.placeholder.com/400";
+    if (hasVariants) {
+      const items = variants.map((v, idx) => ({
+        label: v.colorName,
+        image: v.image,
+        variantIndex: idx,
+      }));
+      // মূল ছবি যদি ভ্যারিয়েন্টের ছবিগুলোর ভেতরে না থাকে তবে শুরুতে যুক্ত করা
+      if (product.images?.[0] && !items.some((item) => item.image === product.images[0])) {
+        items.unshift({
+          label: product.title,
+          image: product.images[0],
+          variantIndex: null,
+        });
+      }
+      return items;
+    }
+
+    const imgs = Array.isArray(product.images) && product.images.length > 0 ? product.images : [fallbackImg];
+    return imgs.map((img, idx) => ({
+      label: `${product.title} ${idx + 1}`,
+      image: img,
+      variantIndex: null,
+    }));
+  }, [product, hasVariants, variants]);
+
+  const activeMainImage =
+    galleryItems[activeImageIndex]?.image ||
+    currentVariant?.image ||
+    product?.images?.[0] ||
+    "https://via.placeholder.com/400";
+
+  const handleSelectVariant = (idx) => {
+    setSelectedVariantIndex(idx);
+    const chosenVariant = variants[idx];
+    if (chosenVariant) {
+      const matchedGalleryIdx = galleryItems.findIndex((g) => g.image === chosenVariant.image);
+      if (matchedGalleryIdx !== -1) {
+        setActiveImageIndex(matchedGalleryIdx);
+      }
+    }
+  };
+
+  const handleSelectThumbnail = (idx) => {
+    setActiveImageIndex(idx);
+    const item = galleryItems[idx];
+    if (item && typeof item.variantIndex === "number") {
+      setSelectedVariantIndex(item.variantIndex);
+    }
+  };
+
+  const handlePrevThumbnail = () => {
+    if (galleryItems.length <= 1) return;
+    const nextIdx = activeImageIndex === 0 ? galleryItems.length - 1 : activeImageIndex - 1;
+    handleSelectThumbnail(nextIdx);
+  };
+
+  const handleNextThumbnail = () => {
+    if (galleryItems.length <= 1) return;
+    const nextIdx = activeImageIndex === galleryItems.length - 1 ? 0 : activeImageIndex + 1;
+    handleSelectThumbnail(nextIdx);
+  };
+
+  // অতিরিক্ত কালার বা সাইজ যোগ/আপডেট/মুছে ফেলার হ্যান্ডলার
+  const categoryLower = product?.category?.trim().toLowerCase();
+  const showSizeSelector = categoryLower === "fashion" || categoryLower === "jersey";
+  const productSizes = product?.sizes && product.sizes.length > 0 ? product.sizes : ["S", "M", "L", "XL", "XXL"];
+
+  const handleAddExtraSelection = () => {
+    const nextVariantIdx = hasVariants
+      ? (selectedVariantIndex + extraSelections.length + 1) % variants.length
+      : 0;
+    const nextSizeIdx = showSizeSelector
+      ? (productSizes.indexOf(selectedSize) + extraSelections.length + 1) % productSizes.length
+      : 0;
+
+    setExtraSelections((prev) => [
+      ...prev,
+      {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        variantIndex: nextVariantIdx,
+        size: showSizeSelector ? productSizes[nextSizeIdx] || selectedSize : "",
+        quantity: 1,
+      },
+    ]);
+  };
+
+  const handleUpdateExtraSelection = (id, field, value) => {
+    setExtraSelections((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, [field]: value } : item))
+    );
+    if (field === "variantIndex" && hasVariants) {
+      handleSelectVariant(Number(value));
+    }
+  };
+
+  const handleRemoveExtraSelection = (id) => {
+    setExtraSelections((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  // মোট পরিমাণ (মূল কোয়ান্টিটি + অতিরিক্ত রো-গুলোর কোয়ান্টিটি)
+  const totalQuantity = useMemo(() => {
+    const primaryQty = Number(quantity) || 1;
+    const extrasQty = extraSelections.reduce((sum, item) => sum + (Number(item.quantity) || 1), 0);
+    return primaryQty + extrasQty;
+  }, [quantity, extraSelections]);
+
   // কমেন্ট সাবমিট
   const handleCommentSubmit = async (e) => {
     e.preventDefault();
@@ -129,7 +259,7 @@ export default function ProductDetails({ params }) {
     }
   };
 
-  // অর্ডার সাবমিট (সাইজ ও কোয়ান্টিটি সহ)
+  // অর্ডার সাবমিট (একাধিক কালার/সাইজ, সাইজ ও কোয়ান্টিটি সহ)
   const handleOrderSubmit = async (e) => {
     e.preventDefault();
 
@@ -149,17 +279,34 @@ export default function ProductDetails({ params }) {
     const deliveryCharge =
       orderForm.deliveryArea === "inside_dhaka" ? settings.insideDhakaCharge : settings.outsideDhakaCharge;
 
-    const orderPayload = {
-      items: [{
+    const primaryItem = {
+      productId: product._id,
+      title: product.title,
+      price: finalPrice,
+      quantity: Number(quantity) || 1,
+      size: isFashionOrJersey ? selectedSize : null,
+      color: currentVariant ? currentVariant.colorName : null,
+      variantImage: currentVariant ? currentVariant.image : activeMainImage,
+    };
+
+    const extraItems = extraSelections.map((extra) => {
+      const chosenVar = hasVariants ? variants[extra.variantIndex] || variants[0] : null;
+      return {
         productId: product._id,
         title: product.title,
         price: finalPrice,
-        quantity,
-        size: isFashionOrJersey ? selectedSize : null
-      }],
-      productTotal: finalPrice * quantity,
+        quantity: Number(extra.quantity) || 1,
+        size: isFashionOrJersey ? extra.size || selectedSize : null,
+        color: chosenVar ? chosenVar.colorName : null,
+        variantImage: chosenVar ? chosenVar.image : activeMainImage,
+      };
+    });
+
+    const orderPayload = {
+      items: [primaryItem, ...extraItems],
+      productTotal: finalPrice * totalQuantity,
       deliveryCharge,
-      totalAmount: finalPrice * quantity + deliveryCharge,
+      totalAmount: finalPrice * totalQuantity + deliveryCharge,
       customerName: orderForm.customerName,
       phone: orderForm.phone,
       address: orderForm.address,
@@ -201,12 +348,6 @@ export default function ProductDetails({ params }) {
   const activeDeliveryCharge =
     orderForm.deliveryArea === "inside_dhaka" ? settings.insideDhakaCharge : settings.outsideDhakaCharge;
 
-  const categoryLower = product.category?.trim().toLowerCase();
-
-  // স্মার্ট কন্ডিশন: ফ্যাশন বা জার্সি হলেই সাইজ বক্স দেখাবে। ডাটাবেজে সাইজ না থাকলেও ডিফল্ট S, M, L, XL দেখাবে।
-  const showSizeSelector = categoryLower === "fashion" || categoryLower === "jersey";
-  const productSizes = product.sizes && product.sizes.length > 0 ? product.sizes : ["S", "M", "L", "XL", "XXL"];
-
   return (
     <div style={{ backgroundColor: settings.bgColor }} className="min-h-screen text-slate-800 pb-16 sm:pb-20">
       {/* Navbar Header */}
@@ -231,12 +372,61 @@ export default function ProductDetails({ params }) {
       <main className="max-w-6xl mx-auto px-3.5 sm:px-6 py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 items-start">
         {/* Product Image & Info */}
         <div className="lg:col-span-6 space-y-4 sm:space-y-6 min-w-0">
-          <div className="bg-white rounded-2xl overflow-hidden shadow-xs border border-slate-200/70 p-2.5 sm:p-4">
+          <div className="bg-white rounded-2xl overflow-hidden shadow-xs border border-slate-200/70 p-2.5 sm:p-4 space-y-3">
             <img
-              src={product.images?.[0] || "https://via.placeholder.com/400"}
-              alt={product.title}
-              className="w-full h-64 sm:h-96 object-cover object-top rounded-xl"
+              src={activeMainImage}
+              alt={currentVariant ? `${product.title} - ${currentVariant.colorName}` : product.title}
+              className="w-full h-64 sm:h-96 object-cover object-top rounded-xl transition-all duration-200"
             />
+
+            {/* ================= THUMBNAIL GALLERY (< [ছবি] [ছবি] >) ================= */}
+            {galleryItems.length > 1 && (
+              <div className="flex items-center gap-1.5 sm:gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={handlePrevThumbnail}
+                  aria-label="Previous image"
+                  className="w-8 h-12 sm:w-9 sm:h-14 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 flex items-center justify-center shrink-0 transition cursor-pointer"
+                >
+                  <FaChevronLeft className="text-xs" />
+                </button>
+
+                <div className="flex gap-2 overflow-x-auto py-0.5 flex-1">
+                  {galleryItems.map((item, idx) => {
+                    const isActive = activeImageIndex === idx;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => handleSelectThumbnail(idx)}
+                        style={{
+                          borderColor: isActive ? settings.actionColor : "#e2e8f0",
+                        }}
+                        className={`w-12 h-12 sm:w-14 sm:h-14 rounded-lg overflow-hidden border-2 shrink-0 transition cursor-pointer ${
+                          isActive ? "ring-2 ring-orange-200" : "opacity-80 hover:opacity-100"
+                        }`}
+                        title={item.label}
+                      >
+                        <img
+                          src={item.image}
+                          alt={item.label}
+                          className="w-full h-full object-cover object-top"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleNextThumbnail}
+                  aria-label="Next image"
+                  className="w-8 h-12 sm:w-9 sm:h-14 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 flex items-center justify-center shrink-0 transition cursor-pointer"
+                >
+                  <FaChevronRight className="text-xs" />
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-xs border border-slate-200/70 space-y-3.5 sm:space-y-4">
@@ -256,6 +446,50 @@ export default function ProductDetails({ params }) {
                 </>
               )}
             </div>
+
+            {/* ================= COLOR / DESIGN FAMILY SELECTOR (সব ক্যাটাগরির জন্য ভ্যারিয়েন্ট থাকলে) ================= */}
+            {hasVariants && (
+              <div className="space-y-2 pt-3 border-t border-slate-100">
+                <div className="flex items-center gap-2 text-xs font-bold">
+                  <span className="text-slate-500 uppercase tracking-wide">Color / Design:</span>
+                  <span className="text-slate-900 font-extrabold">{currentVariant?.colorName}</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {variants.map((variant, idx) => {
+                    const isSelected = selectedVariantIndex === idx;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => handleSelectVariant(idx)}
+                        style={{
+                          borderColor: isSelected ? settings.actionColor : "#cbd5e1",
+                        }}
+                        className={`group flex items-center gap-1.5 p-1 pr-2.5 rounded-xl border-2 transition cursor-pointer ${
+                          isSelected
+                            ? "bg-orange-50/70 shadow-2xs ring-2 ring-orange-200"
+                            : "bg-white hover:bg-slate-50"
+                        }`}
+                        title={variant.colorName}
+                      >
+                        <img
+                          src={variant.image}
+                          alt={variant.colorName}
+                          className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg object-cover object-top border border-slate-200 shrink-0"
+                        />
+                        <span
+                          className={`text-xs font-bold ${
+                            isSelected ? "text-slate-900" : "text-slate-700"
+                          }`}
+                        >
+                          {variant.colorName}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* ================= SIZE SELECTOR (শুধুমাত্র Fashion & Jersey এর জন্য) ================= */}
             {showSizeSelector && (
@@ -288,31 +522,144 @@ export default function ProductDetails({ params }) {
 
             {/* ================= QUANTITY COUNTER (সকল পণ্যের জন্য) ================= */}
             <div className="space-y-2 pt-3 border-t border-slate-100">
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide">
-                পরিমাণ (Quantity):
-              </label>
-              <div className="flex items-center gap-2.5 sm:gap-3">
-                <button
-                  type="button"
-                  onClick={() => setQuantity((prev) => (prev > 1 ? prev - 1 : 1))}
-                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-black text-lg flex items-center justify-center transition cursor-pointer shadow-2xs"
-                >
-                  -
-                </button>
-                <span className="text-sm sm:text-base font-black px-3.5 sm:px-4 py-1.5 sm:py-2 bg-slate-50 border border-slate-200 rounded-xl min-w-[46px] sm:min-w-[50px] text-center shadow-inner">
-                  {quantity}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setQuantity((prev) => prev + 1)}
-                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-black text-lg flex items-center justify-center transition cursor-pointer shadow-2xs"
-                >
-                  +
-                </button>
+              <div className="flex items-center justify-between gap-2">
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wide">
+                  পরিমাণ (QUANTITY):
+                </label>
+                {extraSelections.length > 0 && (
+                  <span className="text-[11px] font-bold text-orange-700 bg-orange-50 border border-orange-200 px-2 py-0.5 rounded-md">
+                    মোট: {totalQuantity} পিস 
+                  </span>
+                )}
               </div>
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5 sm:gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((prev) => (prev > 1 ? prev - 1 : 1))}
+                    className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-black text-lg flex items-center justify-center transition cursor-pointer shadow-2xs"
+                  >
+                    -
+                  </button>
+                  <span className="text-sm sm:text-base font-black px-3.5 sm:px-4 py-1.5 sm:py-2 bg-slate-50 border border-slate-200 rounded-xl min-w-[46px] sm:min-w-[50px] text-center shadow-inner">
+                    {totalQuantity}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((prev) => prev + 1)}
+                    className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-black text-lg flex items-center justify-center transition cursor-pointer shadow-2xs"
+                  >
+                    +
+                  </button>
+                </div>
+
+                {(hasVariants || showSizeSelector) && (
+                  <button
+                    type="button"
+                    onClick={handleAddExtraSelection}
+                    className="text-xs font-bold text-slate-800 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 px-3 py-2 rounded-xl flex items-center gap-1.5 transition cursor-pointer"
+                  >
+                    <FaPlus className="text-[10px] text-orange-600" />
+                    আরেকটি {hasVariants && showSizeSelector ? "কালার বা সাইজ" : hasVariants ? "কালার" : "সাইজ"} যোগ করুন
+                  </button>
+                )}
+              </div>
+
+              {/* ================= অতিরিক্ত কালার বা সাইজ রো-সমূহ ================= */}
+              {extraSelections.length > 0 && (
+                <div className="space-y-2 pt-2">
+                  {extraSelections.map((extra, idx) => {
+                    const extraVar = hasVariants ? variants[extra.variantIndex] || variants[0] : null;
+                    return (
+                      <div
+                        key={extra.id}
+                        className="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2"
+                      >
+                        <div className="flex flex-wrap items-center gap-2 min-w-0">
+                          <span className="text-[11px] font-bold text-slate-400">#{idx + 2}</span>
+
+                          {hasVariants && (
+                            <select
+                              value={extra.variantIndex}
+                              onChange={(e) =>
+                                handleUpdateExtraSelection(extra.id, "variantIndex", Number(e.target.value))
+                              }
+                              className="border border-slate-200 bg-white rounded-lg px-2 py-1 text-xs font-bold text-slate-800 cursor-pointer"
+                            >
+                              {variants.map((v, vIdx) => (
+                                <option key={vIdx} value={vIdx}>
+                                  {v.colorName}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+
+                          {showSizeSelector && (
+                            <select
+                              value={extra.size}
+                              onChange={(e) => handleUpdateExtraSelection(extra.id, "size", e.target.value)}
+                              className="border border-slate-200 bg-white rounded-lg px-2 py-1 text-xs font-bold text-slate-800 cursor-pointer"
+                            >
+                              {productSizes.map((sz, sIdx) => (
+                                <option key={sIdx} value={sz}>
+                                  Size: {sz}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+
+                          {extraVar && (
+                            <img
+                              src={extraVar.image}
+                              alt={extraVar.colorName}
+                              className="w-7 h-7 rounded-md object-cover object-top border border-slate-200 hidden sm:block"
+                            />
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleUpdateExtraSelection(
+                                extra.id,
+                                "quantity",
+                                extra.quantity > 1 ? extra.quantity - 1 : 1
+                              )
+                            }
+                            className="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold text-sm flex items-center justify-center cursor-pointer"
+                          >
+                            -
+                          </button>
+                          <span className="text-xs font-black px-2 py-1 bg-white border border-slate-200 rounded-lg min-w-[30px] text-center">
+                            {extra.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleUpdateExtraSelection(extra.id, "quantity", (extra.quantity || 1) + 1)
+                            }
+                            className="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold text-sm flex items-center justify-center cursor-pointer"
+                          >
+                            +
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveExtraSelection(extra.id)}
+                            aria-label="Remove item"
+                            className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg transition cursor-pointer ml-0.5"
+                          >
+                            <FaTrash className="text-xs" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
-          {/* ================= PRODUCT DESCRIPTION (মোবাইল ও ল্যাপটপ উভয় স্ক্রিনেই Read More / Show Less) ================= */}
+          {/* ================= PRODUCT DESCRIPTION (মোবাইল ও ল্যাপটপ উভয় স্ক্রিনেই Read More / Show Less) ================= */}
             {product.description && (
               <div className="pt-3 border-t border-slate-100 space-y-2">
                 <span className="block text-xs font-bold text-slate-700 uppercase tracking-wide">
@@ -328,7 +675,7 @@ export default function ProductDetails({ params }) {
                     {product.description}
                   </p>
 
-                  <div className="pt-1 border-t border-slate-200/60 flex justify">
+                  <div className="pt-1 border-t border-slate-200/60 flex justify-end">
                     <button
                       type="button"
                       onClick={() => setShowFullDescription((prev) => !prev)}
@@ -366,15 +713,54 @@ export default function ProductDetails({ params }) {
                 🛒 পণ্য অর্ডার করুন (Cash on Delivery)
               </h2>
 
-              {/* সিলেক্ট করা সাইজ ও কোয়ান্টিটি সামারি */}
-              {showSizeSelector && (
-                <div className="bg-orange-50 border border-orange-200 px-3 py-2 rounded-xl text-[11px] sm:text-xs font-bold text-orange-800 flex flex-wrap justify-between items-center gap-2">
-                  <span>
-                    নির্বাচিত সাইজ: <strong className="text-slate-900">{selectedSize}</strong>
-                  </span>
-                  <span>
-                    পরিমাণ: <strong className="text-slate-900">{quantity} পিস</strong>
-                  </span>
+              {/* সিলেক্ট করা কালার, সাইজ ও কোয়ান্টিটি সামারি */}
+              {extraSelections.length === 0 ? (
+                (currentVariant || showSizeSelector) && (
+                  <div className="bg-orange-50 border border-orange-200 px-3 py-2 rounded-xl text-[11px] sm:text-xs font-bold text-orange-800 flex flex-wrap justify-between items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-3">
+                      {currentVariant && (
+                        <span>
+                          কালার/ডিজাইন: <strong className="text-slate-900">{currentVariant.colorName}</strong>
+                        </span>
+                      )}
+                      {showSizeSelector && (
+                        <span>
+                          সাইজ: <strong className="text-slate-900">{selectedSize}</strong>
+                        </span>
+                      )}
+                    </div>
+                    <span>
+                      পরিমাণ: <strong className="text-slate-900">{totalQuantity} পিস</strong>
+                    </span>
+                  </div>
+                )
+              ) : (
+                <div className="bg-orange-50/90 border border-orange-200 p-3 rounded-xl space-y-1.5 text-[11px] sm:text-xs">
+                  <div className="flex justify-between items-center font-bold text-orange-900">
+                    <span>নির্বাচিত আইটেমসমূহ:</span>
+                    <span>মোট: {totalQuantity} পিস</span>
+                  </div>
+                  <div className="space-y-1 text-slate-800">
+                    <div className="flex justify-between">
+                      <span>
+                        • {currentVariant ? `${currentVariant.colorName}` : "Default"}
+                        {showSizeSelector ? ` (${selectedSize})` : ""}
+                      </span>
+                      <span className="font-bold">x{quantity}</span>
+                    </div>
+                    {extraSelections.map((extra) => {
+                      const extraVar = hasVariants ? variants[extra.variantIndex] || variants[0] : null;
+                      return (
+                        <div key={extra.id} className="flex justify-between">
+                          <span>
+                            • {extraVar ? `${extraVar.colorName}` : "Default"}
+                            {showSizeSelector ? ` (${extra.size})` : ""}
+                          </span>
+                          <span className="font-bold">x{extra.quantity}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 
@@ -523,8 +909,8 @@ export default function ProductDetails({ params }) {
               {/* Price Summary */}
               <div className="border-t border-slate-100 pt-3 space-y-1.5 text-xs sm:text-sm">
                 <div className="flex justify-between gap-2">
-                  <span className="text-slate-600">পণ্যের মূল্য ({quantity} পিস):</span>
-                  <span className="font-bold text-slate-900">৳{finalPrice * quantity}</span>
+                  <span className="text-slate-600">পণ্যের মূল্য ({totalQuantity} পিস):</span>
+                  <span className="font-bold text-slate-900">৳{finalPrice * totalQuantity}</span>
                 </div>
                 <div className="flex justify-between gap-2">
                   <span className="text-slate-600">ডেলিভারি চার্জ (অগ্রিম প্রদানকৃত):</span>
@@ -532,7 +918,7 @@ export default function ProductDetails({ params }) {
                 </div>
                 <div className="flex justify-between gap-2 text-sm sm:text-base font-extrabold border-t border-slate-100 pt-2 text-slate-900">
                   <span>ক্যাশ অন ডেলিভারি (বাকি মূল্য):</span>
-                  <span className="text-emerald-700">৳{finalPrice * quantity}</span>
+                  <span className="text-emerald-700">৳{finalPrice * totalQuantity}</span>
                 </div>
               </div>
 
