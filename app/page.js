@@ -987,55 +987,91 @@ export default function Home() {
         </main>
       </div>
 
-      {/* ================= PROFESSIONAL FOOTER SECTION ================= */}
-      <footer className="bg-slate-900 text-slate-300 pt-16 pb-8 border-t border-slate-800 mt-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 md:grid-cols-4 gap-10 pb-12 border-b border-slate-800">
-
+   {/* ================= PROFESSIONAL FOOTER SECTION ================= */}
+      <footer className="bg-gradient-to-b from-slate-900 via-slate-950 to-black text-slate-300 pt-16 pb-8 border-t border-slate-800/90 mt-20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 pb-12 border-b border-slate-800/80">
+          {/* Brand & Hotline */}
           <div className="space-y-4">
-            <Link href="/" className="text-2xl font-black tracking-tight text-white flex items-center gap-2">
-              <span className="bg-orange-500 text-white p-1.5 rounded-lg text-lg">🛍️</span> {settings.siteName}
+            <Link
+              href="/"
+              className="text-2xl font-black tracking-tight text-white flex items-center gap-2.5 group"
+            >
+              <span className="bg-gradient-to-br from-orange-500 to-amber-500 text-white p-2 rounded-xl text-lg shadow-md shadow-orange-500/20 group-hover:scale-105 transition-transform">
+                🛍️
+              </span>
+              <span className="group-hover:text-orange-400 transition-colors">
+                {settings.siteName}
+              </span>
             </Link>
+
             <p className="text-sm text-slate-400 leading-relaxed">
               আপনার আস্থার অনলাইন শপ। সাশ্রয়ী মূল্যে সেরা মানের প্রিমিয়াম পণ্য এখন আপনার দোরগোড়ায়। শতভাগ ক্যাশ অন ডেলিভারি সুবিধা!
             </p>
+
             <div className="pt-2">
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">সহায়তা ও হটলাইন:</p>
-              <a href={`tel:${settings.whatsappNumber}`} className="text-orange-400 font-extrabold text-base hover:underline">
-                📞 01321901053
+              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">
+                সহায়তা ও হটলাইন
+              </p>
+              <a
+                href={`tel:${settings.whatsappNumber}`}
+                className="inline-flex items-center gap-2 text-orange-400 hover:text-orange-300 font-extrabold text-base bg-slate-800/70 hover:bg-slate-800 px-3.5 py-2 rounded-xl border border-slate-700/80 transition"
+              >
+                <span>📞</span>
+                <span>01321901053</span>
               </a>
             </div>
           </div>
 
+          {/* Quick Links */}
           <div className="space-y-4">
             <h3 className="text-white font-bold text-base tracking-wide border-l-2 border-orange-500 pl-3">
               গুরুত্বপূর্ণ লিংক
             </h3>
             <ul className="space-y-2.5 text-sm">
               <li>
-                <Link href="/" className="hover:text-orange-400 transition flex items-center gap-2">👉 Home</Link>
+                <Link
+                  href="/"
+                  className="text-slate-300 hover:text-orange-400 hover:translate-x-1 transition-all inline-flex items-center gap-2"
+                >
+                  <span className="text-orange-500 text-xs">▸</span>
+                  <span>Home</span>
+                </Link>
               </li>
               <li>
-                <Link href="/profile" className="hover:text-orange-400 transition flex items-center gap-2">👉 User Profile</Link>
+                <Link
+                  href="/profile"
+                  className="text-slate-300 hover:text-orange-400 hover:translate-x-1 transition-all inline-flex items-center gap-2"
+                >
+                  <span className="text-orange-500 text-xs">▸</span>
+                  <span>User Profile</span>
+                </Link>
               </li>
               {isAdmin && (
                 <li>
-                  <Link href="/admin" className="hover:text-orange-400 transition flex items-center gap-2">⚙️ Admin Dashboard</Link>
+                  <Link
+                    href="/admin"
+                    className="text-slate-300 hover:text-orange-400 hover:translate-x-1 transition-all inline-flex items-center gap-2"
+                  >
+                    <span className="text-orange-500 text-xs">⚙️</span>
+                    <span>Admin Dashboard</span>
+                  </Link>
                 </li>
               )}
             </ul>
           </div>
 
+          {/* Popular Categories */}
           <div className="space-y-4">
             <h3 className="text-white font-bold text-base tracking-wide border-l-2 border-orange-500 pl-3">
               জনপ্রিয় ক্যাটাগরি
             </h3>
-            <ul className="space-y-2.5 text-sm grid grid-cols-2">
+            <ul className="space-y-2.5 text-sm grid grid-cols-2 gap-x-3">
               {configuredCategories.slice(0, 6).map((cat) => (
                 <li key={cat}>
                   <button
                     type="button"
                     onClick={() => handleFooterCategoryClick(cat)}
-                    className="hover:text-orange-400 transition cursor-pointer text-left"
+                    className="text-slate-300 hover:text-orange-400 hover:translate-x-0.5 transition-all cursor-pointer text-left truncate w-full"
                   >
                     {cat}
                   </button>
@@ -1044,6 +1080,7 @@ export default function Home() {
             </ul>
           </div>
 
+          {/* Payment & COD */}
           <div className="space-y-4">
             <h3 className="text-white font-bold text-base tracking-wide border-l-2 border-orange-500 pl-3">
               নিরাপদ লেনদেন ও পেমেন্ট
@@ -1051,30 +1088,69 @@ export default function Home() {
             <p className="text-xs text-slate-400 leading-relaxed">
               আমরা দিচ্ছি বিকাশ, নগদ, রকেটের মাধ্যমে নিরাপদ অগ্রিম ডেলিভারি চার্জ প্রদান এবং বাকি টাকা ক্যাশ অন ডেলিভারি (COD) সুবিধা।
             </p>
-            <div className="flex flex-wrap gap-2 pt-2">
-              <span className="bg-slate-800 text-pink-500 font-bold text-xs px-3 py-1.5 rounded border border-slate-700">bKash</span>
-              <span className="bg-slate-800 text-orange-500 font-bold text-xs px-3 py-1.5 rounded border border-slate-700">Nagad</span>
-              <span className="bg-slate-800 text-purple-500 font-bold text-xs px-3 py-1.5 rounded border border-slate-700">Rocket</span>
-              <span className="bg-slate-800 text-emerald-400 font-bold text-xs px-3 py-1.5 rounded border border-slate-700">COD</span>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <span className="bg-slate-800/90 text-pink-400 font-bold text-xs px-3 py-1.5 rounded-lg border border-slate-700/80 shadow-sm">
+                bKash
+              </span>
+              <span className="bg-slate-800/90 text-orange-400 font-bold text-xs px-3 py-1.5 rounded-lg border border-slate-700/80 shadow-sm">
+                Nagad
+              </span>
+              <span className="bg-slate-800/90 text-purple-400 font-bold text-xs px-3 py-1.5 rounded-lg border border-slate-700/80 shadow-sm">
+                Rocket
+              </span>
+              <span className="bg-slate-800/90 text-emerald-400 font-bold text-xs px-3 py-1.5 rounded-lg border border-slate-700/80 shadow-sm">
+                COD
+              </span>
             </div>
           </div>
-
         </div>
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 flex flex-col md:flex-row justify-between items-center text-xs text-slate-400 gap-4">
-          <p>© {new Date().getFullYear()} <span className="text-white font-semibold">{settings.siteName}</span>. সর্বস্বত্ব সংরক্ষিত।</p>
+        {/* Bottom Copyright & Large Attractive Developer Card */}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 flex flex-col lg:flex-row justify-between items-center text-xs text-slate-400 gap-6">
+          <p className="text-center lg:text-left">
+            © {new Date().getFullYear()}{" "}
+            <span className="text-white font-semibold">{settings.siteName}</span>. সর্বস্বত্ব সংরক্ষিত।
+          </p>
 
-          <div className="flex items-center gap-2 bg-slate-800/80 px-4 py-2 rounded-xl border border-slate-700 shadow-inner">
-            <span className="text-slate-400">Developed by</span>
-            <a
-              href="https://portfolio-jse5.vercel.app"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-orange-400 font-bold hover:underline flex items-center gap-1 transition-all hover:text-orange-300"
-            >
-              MD. JUBAYER <span className="text-[10px] bg-orange-500/20 text-orange-400 px-1.5 py-0.5 rounded">MERN Stack Developer ↗</span>
-            </a>
-          </div>
+          <a
+            href="https://portfolio-jse5.vercel.app"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group relative overflow-hidden w-full sm:w-auto flex items-center justify-between sm:justify-start gap-4 bg-gradient-to-r from-slate-800/95 via-slate-900 to-orange-950/30 hover:from-slate-800 hover:via-slate-800/95 hover:to-orange-900/40 px-5 sm:px-6 py-3.5 sm:py-4 rounded-2xl border border-slate-700/90 hover:border-orange-500/75 shadow-xl hover:shadow-orange-500/15 transition-all duration-300"
+          >
+            <div className="flex items-center gap-4">
+              <div className="relative shrink-0">
+                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl overflow-hidden ring-2 ring-orange-500/80 group-hover:ring-orange-400 bg-slate-800 shadow-lg transition-all">
+                  <img
+                    src="/jsm.png"
+                    alt="MD. JUBAYER"
+                    className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300"
+                  />
+                </div>
+                <span
+                  title="Available for projects"
+                  className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 ring-2 ring-slate-900 shadow-sm"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1 text-left">
+                <span className="text-[10px] uppercase tracking-[0.16em] text-orange-400 font-extrabold">
+                  Developed by
+                </span>
+                <span className="text-base sm:text-lg font-black text-white group-hover:text-orange-300 tracking-tight leading-none transition-colors">
+                  MD. JUBAYER
+                </span>
+                <div className="flex items-center gap-2 flex-wrap pt-0.5">
+                  <span className="text-[11px] font-bold bg-orange-500/15 text-orange-300 border border-orange-500/35 px-2.5 py-0.5 rounded-lg group-hover:bg-orange-500 group-hover:text-white transition-all">
+                    MERN Stack Developer
+                  </span>
+                  <span className="text-[11px] font-bold text-slate-300 group-hover:text-orange-400 transition-colors">
+                    Portfolio ↗
+                  </span>
+                </div>
+              </div>
+            </div>
+          </a>
         </div>
       </footer>
 
